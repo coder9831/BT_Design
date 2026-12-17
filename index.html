@@ -148,6 +148,11 @@ details p{color:var(--soft);padding-bottom:20px;margin:0}
 .pnav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}
 .pnav h3{margin:0}.pnav small{display:block;color:var(--soft);font-size:14px}
 .pnav .btn{min-height:44px;padding:0 20px;font-size:14.5px}
+.pnav small a{color:var(--acc);text-decoration:none;margin-left:8px;white-space:nowrap}.pnav small a:hover{text-decoration:underline}
+.ptabs{display:flex;flex-wrap:wrap;gap:8px}.ptabs:empty{display:none}
+.ptabs button{font:inherit;font-size:14px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--soft);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.ptabs button:hover{color:var(--ink);border-color:var(--ink)}
+.ptabs button[aria-pressed="true"]{background:var(--char);border-color:var(--char);color:#f4f1ea}
 .pcount{font-size:14px;color:var(--soft);min-width:4em;text-align:center}
 .padm{margin-top:48px}
 .padm form{gap:14px}
@@ -392,6 +397,7 @@ footer b{font-weight:500}
     <div class="split"><div><div class="label">Past work</div><h1>Websites I've designed.</h1></div><p class="lede" style="align-self:end">Scroll through each site to see the full design, then use Next to see the one after it.</p></div>
     <div class="pf">
       <div class="pnav"><div><h3 id="p-title">Projects coming soon</h3><small id="p-kind"></small></div><div class="row"><button class="btn" type="button" id="p-prev" disabled>&larr; Previous</button><span class="pcount" id="p-count"></span><button class="btn fill" type="button" id="p-next" disabled>Next <span class="ar">&rarr;</span></button></div></div>
+      <div class="ptabs" id="p-tabs" role="group" aria-label="Pages of this website"></div>
       <div class="dev"><div class="bar"><i></i><i></i><i></i><span id="p-url">bto-designer</span></div><div class="pv" id="p-view" tabindex="0" aria-label="Website preview, scroll to view"><div class="empty"><div><h3>The first projects are on their way.</h3><p style="margin:0 auto">Finished websites will appear here as soon as they launch.</p></div></div></div></div>
     </div>
     <div class="padm" id="padm" hidden>
@@ -631,29 +637,45 @@ const mocks=[
  ['Plumbing and repairs','Trades','A big call button, emergency hours and a simple job request form.',
   sc('#cdd0d2','#2f3a44','#d9a54c','<g transform="translate(290 141)" stroke="#f7f5f1" stroke-width="9" fill="none" stroke-linecap="round"><path d="M-36 -20 h30 a16 16 0 0 1 16 16 v40"/><path d="M-36 -32 v24"/></g>')]];
 /* portfolio */
-let projects=[],pi=0;
+const baked=[
+ {t:"Danto's Touch Barbershop",u:'https://dantocut.com/',k:'Barbershop, Winnipeg',pages:[
+  {n:'Home',p:'',src:'demos/dantocut-home.jpg'},
+  {n:'Book',p:'book',src:'demos/dantocut-book.jpg'},
+  {n:'Reviews',p:'reviews',src:'demos/dantocut-reviews.jpg'},
+  {n:'Contact',p:'contact',src:'demos/dantocut-contact.jpg'},
+  {n:'Policies',p:'policies',src:'demos/dantocut-policies.jpg'}]}];
+let dbp=[],projects=baked.slice(),pi=0,pg=0;
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(_){return ''}};
+const pagesOf=p=>p.pages||(p.img?[{n:'Home',p:'',src:'/_blob/'+encodeURIComponent(p.img)}]:[]);
+const totalPages=()=>projects.reduce((a,p)=>a+Math.max(1,pagesOf(p).length),0);
 const renderP=()=>{
-  const n=projects.length;
-  $('#p-prev').disabled=n<2;$('#p-next').disabled=n<2;
-  $('#p-count').textContent=n?`${pi+1} / ${n}`:'';
-  if(!n){$('#p-title').textContent='Projects coming soon';$('#p-kind').textContent='';$('#p-url').textContent='bto-designer';return}
-  const p=projects[pi];
+  const n=projects.length,t=totalPages();
+  $('#p-prev').disabled=t<2;$('#p-next').disabled=t<2;
+  const tabs=$('#p-tabs');tabs.replaceChildren();
+  if(!n){$('#p-count').textContent='';$('#p-title').textContent='Projects coming soon';$('#p-kind').textContent='';$('#p-url').textContent='bto-designer';return}
+  const p=projects[pi],ps=pagesOf(p);if(pg>=ps.length)pg=0;
+  $('#p-count').textContent=(n>1?`Site ${pi+1} of ${n}`:'')+(ps.length>1?(n>1?' · ':'')+`Page ${pg+1} of ${ps.length}`:'');
   $('#p-title').textContent=p.t||host(p.u)||'Website';
-  $('#p-kind').textContent=p.k||'';
-  $('#p-url').textContent=host(p.u)||'';
+  const k=$('#p-kind');k.textContent=p.k||'';
+  if(p.u){const a=document.createElement('a');a.href=p.u;a.target='_blank';a.rel='noopener';a.textContent='Visit site \u2197';k.append(a)}
+  if(ps.length>1)ps.forEach((x,i)=>{const b=document.createElement('button');b.type='button';b.textContent=x.n;b.setAttribute('aria-pressed',i===pg);b.addEventListener('click',()=>{pg=i;renderP()});tabs.append(b)});
+  const pp=ps[pg];
+  $('#p-url').textContent=(host(p.u)||'')+(pp&&pp.p?'/'+pp.p:'');
   const v=$('#p-view');v.replaceChildren();
-  if(p.img){const im=new Image();im.alt='Full-page view of '+($('#p-title').textContent);im.src='/_blob/'+encodeURIComponent(p.img);v.append(im)}
+  if(pp){const im=new Image();im.alt=`Full-page view of ${$('#p-title').textContent}, ${pp.n} page`;im.decoding='async';im.src=pp.src;v.append(im)}
   else{v.innerHTML='<div class="empty"><p>Preview coming soon.</p></div>'}
   v.scrollTop=0;
 };
-const stepP=d=>{if(projects.length<2)return;pi=(pi+d+projects.length)%projects.length;renderP()};
+const stepP=d=>{if(totalPages()<2)return;const ps=pagesOf(projects[pi]).length;
+  if(d>0){if(pg<ps-1)pg++;else{pi=(pi+1)%projects.length;pg=0}}
+  else{if(pg>0)pg--;else{pi=(pi-1+projects.length)%projects.length;pg=Math.max(0,pagesOf(projects[pi]).length-1)}}
+  renderP()};
 $('#p-next').addEventListener('click',()=>stepP(1));
 $('#p-prev').addEventListener('click',()=>stepP(-1));
 addEventListener('keydown',e=>{if(location.hash!=='#demo'||/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))return;if(e.key==='ArrowRight')stepP(1);if(e.key==='ArrowLeft')stepP(-1)});
 (async()=>{
   const db=await window.claude?.use?.('db');if(!db)return;
-  db.collection('projects').onSnapshot(s=>{projects=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.at||0)-(b.at||0));if(pi>=projects.length)pi=0;renderP();listP()},()=>{});
+  db.collection('projects').onSnapshot(s=>{dbp=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.at||0)-(b.at||0));projects=baked.concat(dbp);if(pi>=projects.length){pi=0;pg=0}renderP();listP()},()=>{});
   const user=await window.claude?.use?.('user');
   const assets=await window.claude?.use?.('assets');
   const ed=user?await user.canEdit():false;
@@ -671,13 +693,13 @@ addEventListener('keydown',e=>{if(location.hash!=='#demo'||/INPUT|TEXTAREA|SELEC
   });
   $('#plist').addEventListener('click',async e=>{
     const b=e.target.closest('[data-rm]');if(!b)return;
-    const p=projects.find(x=>x.id===b.dataset.rm);if(!p)return;
+    const p=dbp.find(x=>x.id===b.dataset.rm);if(!p)return;
     if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Click again to remove';return}
     b.disabled=true;
     try{await db.doc('projects/'+p.id).delete();if(p.img){try{await assets.delete(p.img)}catch(_){}}}catch(_){b.disabled=false;b.textContent='Could not remove'}
   });
 })();
-const listP=()=>{const l=$('#plist');if($('#padm').hidden)return;l.innerHTML=projects.map(p=>`<div><span style="display:flex;gap:12px;align-items:center">${p.img?`<img src="/_blob/${esc(encodeURIComponent(p.img))}" alt="">`:''}<span><b style="font-weight:500">${esc(p.t||host(p.u))}</b><br><span style="color:var(--soft);font-size:14px">${esc(host(p.u))}</span></span></span><button class="btn" type="button" data-rm="${esc(p.id)}">Remove</button></div>`).join('')||'<p class="note">No websites added yet.</p>'};
+const listP=()=>{const l=$('#plist');if($('#padm').hidden)return;l.innerHTML=dbp.map(p=>`<div><span style="display:flex;gap:12px;align-items:center">${p.img?`<img src="/_blob/${esc(encodeURIComponent(p.img))}" alt="">`:''}<span><b style="font-weight:500">${esc(p.t||host(p.u))}</b><br><span style="color:var(--soft);font-size:14px">${esc(host(p.u))}</span></span></span><button class="btn" type="button" data-rm="${esc(p.id)}">Remove</button></div>`).join('')||'<p class="note">No websites added yet.</p>'};
 renderP();
 
 const does=[['Design and build','A custom site that fits your brand, works on every phone and is easy for customers to use.'],
@@ -695,8 +717,8 @@ const calc=()=>{
   const n=+$('#pages').value,tot=n*70;
   $('#pv').textContent=n+(n>1?' pages':' page');
   $('#total').textContent=money(tot);
-  const rows=[['Deposit',70],['At launch',tot-70],['6-month care',240]],max=Math.max(...rows.map(r=>r[1]),1);
-  $('#bars').innerHTML=rows.map(([t,v])=>`<div class="brow"><span>${t}</span><div class="tr"><i style="width:${v/max*100}%"></i></div><b>${money(v)}</b></div>`).join('');
+  const rows=[['Deposit',70],['At launch',tot-70]],max=Math.max(...rows.map(r=>r[1]),1);
+  $('#bars').innerHTML=rows.map(([t,v,u=''])=>`<div class="brow"><span>${t}</span><div class="tr"><i style="width:${v/max*100}%"></i></div><b>${money(v)}${u}</b></div>`).join('');
 };
 $('#pages').addEventListener('input',calc);calc();
 $('#paysteps').innerHTML=[
